@@ -1,6 +1,16 @@
 from pathlib import Path
 import re
 
+# Auto-fix uploaded icon name (e.g. 1798169972693.png -> ic_app_logo.png)
+icon_dir = Path("app/src/main/res/drawable-nodpi")
+target_icon = icon_dir / "ic_app_logo.png"
+if icon_dir.exists() and not target_icon.exists():
+    for f in icon_dir.iterdir():
+        if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+            f.rename(target_icon)
+            print(f"Renamed icon {f.name} -> ic_app_logo.png")
+            break
+
 def apply_replacements(file_path, pairs):
     p = Path(file_path)
     if not p.exists():
@@ -467,7 +477,7 @@ apply_replacements("app/src/main/java/com/srvr/mobile/SoundSettingsPanel.java", 
     ('"内再次播放算连续播放"', '"يُحسب تكرار خلال"'),
     ('"修改音量，当前 "', '"غيّر الصوت (الحالي "'),
     ('"随机范围（± 半音）"', '"نطاق عشوائي (± نصف نغمة)"'),
-    ('"每次变化（半音）"', '"مقدار التغيير"'),
+    ('"每次变化（半音）"', '"قدار التغيير"'),
     ('"固定变调（半音）"', '"حدة ثابتة"'),
     ('"每次速度变化百分比"', '"نسبة تغيّر السرعة"'),
     ('"音效音量，百分比"', '"صوت المقطع %"'),
