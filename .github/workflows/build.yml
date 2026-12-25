@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,17 +16,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 36 & Build-Tools 35.0.0
+      - name: Ensure Android SDK 36 & Build-Tools 35.0.0
         run: |
-          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0"
 
       - name: Setup Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
@@ -33,8 +35,18 @@ jobs:
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SR-Soundboard-Arabic-debug
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Publish APK to Releases (latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          gh release delete latest --yes || true
+          gh release create latest "$APK" \
+            --title "Latest Build (Debug)" \
+            --notes "Auto-built APK from commit ${{ github.sha }}."
