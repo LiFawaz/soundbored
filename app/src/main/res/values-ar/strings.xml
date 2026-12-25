@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">لوحة أصوات SR</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_wheel">العجلة</string>
+    <string name="nav_library">مكتبة الأصوات</string>
+    <string name="nav_virtumic">المايك الوهمي</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Sound Library -->
+    <string name="lib_title">مكتبة الأصوات</string>
+    <string name="lib_hint">اسحب لليسار لحذف المقطع · اضغط مطوّلاً لإعادة الترتيب</string>
+    <string name="lib_preview">معاينة</string>
+    <string name="lib_stop">إيقاف التشغيل</string>
+    <string name="lib_bundled">مُدمج</string>
+    <string name="lib_imported">مُستورد</string>
+    <string name="lib_import_btn">استيراد صوت</string>
+    <string name="lib_section_bundled">الأصوات المدمجة</string>
+    <string name="lib_section_imported">الأصوات المستوردة</string>
+
+    <!-- Delete Confirmation -->
+    <string name="action_delete">حذف</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="delete_confirm_title">حذف «%1$s»؟</string>
+    <string name="delete_confirm_message">سيتم حذف المقطع وإزالته من العجلة وقوائم التشغيل أيضاً.</string>
+
+    <!-- Virtual Mic Modes -->
+    <string name="vm_mode_always">تشغيل دائم (أصوات فقط)</string>
+    <string name="vm_mode_auto">تشغيل تلقائي عند الضغط على صوت</string>
+    <string name="vm_mode_mix">تشغيل دائم + دمج المايك الحقيقي (تجريبي)</string>
+    <string name="vm_stop_all">إيقاف التصحيح والخلفية</string>
+
+    <!-- Per-Sound Settings -->
+    <string name="sound_settings_title">إعدادات المقطع</string>
+    <string name="sound_volume">مستوى الصوت (0%%–200%%)</string>
+    <string name="sound_pitch">حدة الصوت</string>
+    <string name="sound_speed">السرعة</string>
+
+    <!-- Credits -->
+    <string name="about_credits_title">الحقوق والشكر</string>
+    <string name="about_credits_body">النسخة الأصلية (ويندوز): 迟昼 (ChiZhou6/SR-Voiceover-Roulette)\nنسخة أندرويد: 于羽悠布德 (assdazz/SR-Voiceover-Roulette--)\nالترجمة العربية والتعديلات: Li Fawaz\nالترخيص: MIT (حقوق الأصوات المدمجة تعود لأصحابها الأصليين).</string>
+</resources>
