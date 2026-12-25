@@ -1,7 +1,9 @@
 from pathlib import Path
 import re
 
-# Auto-fix uploaded icon name (e.g. 1798169972693.png -> ic_app_logo.png)
+# ==========================================================
+# 0. AUTO-FIX UPLOADED ICON NAME (e.g. 1798169972693.png -> ic_app_logo.png)
+# ==========================================================
 icon_dir = Path("app/src/main/res/drawable-nodpi")
 target_icon = icon_dir / "ic_app_logo.png"
 if icon_dir.exists() and not target_icon.exists():
@@ -17,13 +19,14 @@ def apply_replacements(file_path, pairs):
         print(f"WARNING: {file_path} not found")
         return
     content = p.read_text(encoding="utf-8")
-    for old, new in pairs:
+    # Longest matches first so shorter substrings never break longer literals
+    for old, new in sorted(pairs, key=lambda x: len(x[0]), reverse=True):
         content = content.replace(old, new)
     p.write_text(content, encoding="utf-8")
     print(f"Done patching {file_path}")
 
 # ==========================================================
-# 0. RENAME APP TO "fawaz soundboreds" & SAUDI ABOUT.XML
+# 1. APP NAME & RESOURCES (virtumic.xml, values-ar/strings.xml, about.xml)
 # ==========================================================
 vmic_xml = Path("app/src/main/res/values/virtumic.xml")
 if vmic_xml.exists():
@@ -41,6 +44,43 @@ if vmic_xml.exists():
         flags=re.S,
     )
     vmic_xml.write_text(xml_text, encoding="utf-8")
+    print("Done patching virtumic.xml")
+
+ar_strings = Path("app/src/main/res/values-ar/strings.xml")
+if ar_strings.exists():
+    ar_strings.write_text('''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">fawaz soundboreds</string>
+    <string name="nav_wheel">العجلة</string>
+    <string name="nav_library">الأصوات</string>
+    <string name="nav_virtumic">المايك</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="lib_title">الأصوات</string>
+    <string name="lib_hint">اسحب لليسار عشان تحذف أو اضغط زر حذف فوق</string>
+    <string name="lib_preview">اسمع</string>
+    <string name="lib_stop">وقّف الصوت</string>
+    <string name="lib_bundled">أصلي</string>
+    <string name="lib_imported">مضاف</string>
+    <string name="lib_import_btn">أضف صوت</string>
+    <string name="lib_section_bundled">الأصوات الأصلية</string>
+    <string name="lib_section_imported">الأصوات اللي أضفتها</string>
+    <string name="action_delete">احذف</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="delete_confirm_title">تحذف «%1$s»؟</string>
+    <string name="delete_confirm_message">بينحذف الصوت وينشال من العجلة والقوائم بعد.</string>
+    <string name="vm_mode_always">أصوات بس (بدون مايك)</string>
+    <string name="vm_mode_auto">تلقائي عند التشغيل</string>
+    <string name="vm_mode_mix">تتكلم والساوند بورد شغّال (تجريبي)</string>
+    <string name="vm_stop_all">طفّ Shizuku والخلفية</string>
+    <string name="sound_settings_title">تعديل الصوت</string>
+    <string name="sound_volume">قوة الصوت (0%%–200%%)</string>
+    <string name="sound_pitch">النغمة</string>
+    <string name="sound_speed">السرعة</string>
+    <string name="about_credits_title">الحقوق والمطورين</string>
+    <string name="about_credits_body">صاحب الفكرة الأصلية (ويندوز): 迟昼 (ChiZhou6/SR-Voiceover-Roulette)\nنسخة الأندرويد: 于羽悠布德 (assdazz/SR-Voiceover-Roulette--)\nالتعريب والتعديلات: Li Fawaz\nالترخيص: MIT (حقوق الأصوات الأصلية لأصحابها).</string>
+</resources>
+''', encoding="utf-8")
+    print("Done patching values-ar/strings.xml")
 
 about_xml = Path("app/src/main/res/values/about.xml")
 if about_xml.exists():
@@ -67,17 +107,54 @@ if about_xml.exists():
     <string name="about_original_author">صاحب الفكرة والنسخة الأصلية (ويندوز): 迟昼 (ChiZhou6/SR-Voiceover-Roulette)</string>
     <string name="about_mobile_author">نسخة الأندرويد وShizuku: 于羽悠布德 (assdazz/SR-Voiceover-Roulette--)</string>
     <string name="about_ai_title">النسخة السعودية</string>
-    <string name="about_ai_process">تعريب وتعديلات الواجهة (زر الصوت لكل مقطع، الحذف المتعدد، والمايك المدمج): Li Fawaz.</string>
+    <string name="about_ai_process">تعريب وتعديلات الواجهة (زر الصوت لكل مقطع، الحذف المتعدد، وزن الصوت، والمايك المدمج): Li Fawaz.</string>
     <string name="about_updates_title">التحديثات</string>
     <string name="about_updates">تنزل التحديثات مباشرة على GitHub في صفحة Releases كل ما أضفنا تعديل جديد.</string>
     <string name="about_feedback_title">الملاحظات</string>
     <string name="about_feedback">إذا واجهتك مشكلة أو تبي ميزة، اكتبها في ريبو GitHub: LiFawaz/soundbored</string>
 </resources>
 ''', encoding="utf-8")
-    print("Done patching about.xml (Saudi Arabic)")
+    print("Done patching about.xml")
 
 # ==========================================================
-# 1. PATCH MainActivity.java (Saudi Arabic + Volume btn + Bulk Delete + 1-Swipe)
+# 2. FIX VOLUME CURVE (LOW IS TRULY QUIET, 200% IS TRULY LOUD!)
+# ==========================================================
+sp_path = Path("app/src/main/java/com/srvr/mobile/SoundPlayer.java")
+if sp_path.exists():
+    sp = sp_path.read_text(encoding="utf-8")
+    old_gain = "        float gain = (voice.volume / 100f) * (masterVolume / 100f);"
+    new_gain = "        float gain = Math.min(4f, volumeCurve(voice.volume) * volumeCurve(masterVolume));"
+    if old_gain in sp:
+        sp = sp.replace(old_gain, new_gain, 1)
+    if "volumeCurve(int percent)" not in sp:
+        curve_fn = '''    private static float volumeCurve(int percent) {
+        if (percent <= 0) return 0f;
+        float p = percent / 100f;
+        if (p <= 1f) {
+            return p * p; // منحنى حقيقي: 50%=-12dB، 30%=-21dB، 20%=-28dB، 10%=-40dB
+        }
+        float t = Math.min(p - 1f, 1f);
+        return 1f + 3f * t; // من 100% إلى 200% يرفع الصوت حتى 4x (+12dB)
+    }
+
+    private static void applyVolume('''
+        sp = sp.replace("    private static void applyVolume(", curve_fn, 1)
+    sp = sp.replace('"播放集还没有可播放的音效"', '"ما فيها أصوات بعد"')
+    sp = sp.replace('"此设备无法应用音量增益，按 100% 播放"', '"جوالك ما يدعم رفع الصوت فوق 100%"')
+    sp = sp.replace('"无法播放「"', '"ما اشتغل «"')
+    sp_path.write_text(sp, encoding="utf-8")
+    print("Done patching SoundPlayer.java (volume curve + Arabic)")
+
+pcm_path = Path("app/src/main/java/com/srvr/mobile/VirtualMicPcmEngine.java")
+if pcm_path.exists():
+    pcm = pcm_path.read_text(encoding="utf-8")
+    pcm = pcm.replace("Math.max(0f, Math.min(2f, gain))", "Math.max(0f, Math.min(4f, gain))")
+    pcm = pcm.replace('private volatile String lastClipInfo = "暂无";', 'private volatile String lastClipInfo = "ما فيه";')
+    pcm_path.write_text(pcm, encoding="utf-8")
+    print("Done patching VirtualMicPcmEngine.java (4x boost headroom + Arabic)")
+
+# ==========================================================
+# 3. MainActivity.java (Saudi Arabic + Volume Btn + Bulk Delete + 1-Swipe)
 # ==========================================================
 main_path = Path("app/src/main/java/com/srvr/mobile/MainActivity.java")
 text = main_path.read_text(encoding="utf-8")
@@ -206,13 +283,13 @@ helper_methods = '''    private void showQuickVolumeDialog(SoundLibrary.Sound so
 
         LinearLayout presets = Ui.row(this);
         presets.setGravity(Gravity.CENTER);
-        int[] presetValues = {25, 50, 100, 150, 200};
+        int[] presetValues = {10, 25, 50, 100, 150, 200};
         for (int p : presetValues) {
             Button b = compactActionButton(p + "%", false);
             b.setOnClickListener(v -> bar.setProgress(p));
             LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
-            bLp.setMarginStart(dp(3));
-            bLp.setMarginEnd(dp(3));
+            bLp.setMarginStart(dp(2));
+            bLp.setMarginEnd(dp(2));
             presets.addView(b, bLp);
         }
         panel.addView(presets, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
@@ -326,17 +403,15 @@ main_replacements = [
     ('"关闭"', '"قفل"'),
     ('"为"', '"اختر لـ "'),
 ]
-
-for old, new in main_replacements:
+for old, new in sorted(main_replacements, key=lambda x: len(x[0]), reverse=True):
     text = text.replace(old, new)
-
 main_path.write_text(text, encoding="utf-8")
 print("Done patching MainActivity.java")
 
 # ==========================================================
-# 2. PATCH VirtuMicPanel.java (Saudi Arabic)
+# 4. VirtuMicPanel.java & VirtuMicActivity.java
 # ==========================================================
-apply_replacements("app/src/main/java/com/srvr/mobile/VirtuMicPanel.java", [
+vmic_pairs = [
     ('"将停止虚拟麦克风、穿透热区与 Shizuku 守护进程，并自动关闭系统「无线调试」开关（不影响有线 USB 调试）。\\n\\n下次使用时，打开无线调试并在 Shizuku 点启动即可。"',
      '"بنطفي المايك الوهمي وأزرار الشاشة وShizuku ونقفل التصحيح اللاسلكي.\\n\\nإذا بغيت ترجع تشغله بعدين، افتح التصحيح اللاسلكي واضغط بدء في Shizuku."'),
     ('"先开启虚拟麦克风，再打开微信/QQ录音或游戏开麦即可验证。"', '"شغّل المايك أول وبعدها جرّب تسجل أو تفتح المايك باللعبة."'),
@@ -348,6 +423,7 @@ apply_replacements("app/src/main/java/com/srvr/mobile/VirtuMicPanel.java", [
     ('"常驻纯音效（微信/QQ/语音包推荐）"', '"ساوند بورد بس (بدون مايك)"'),
     ('"是否收到音效，以录音回听或队友听感为准。"', '"جرّب بالتسجيل أو اسأل خوياك يسمعونك."'),
     ('"关闭无线调试与 Shizuku 后台？"', '"تبي تطفي Shizuku والتصحيح؟"'),
+    ('"关闭无线调试与 Shizuku 后台"', '"طفّ Shizuku والتصحيح اللاسلكي"'),
     ('"真实麦克风音量（仅混入真麦生效）"', '"صوتك أنت (في وضع الدمج)"'),
     ('"正在关闭无线调试与 Shizuku 后台…"', '"جاري إيقاف Shizuku والتصحيح…"'),
     ('"（虚拟麦未开启，仅本地试听）"', '" (المايك طافي - تسمعه لحالك بس)"'),
@@ -360,8 +436,10 @@ apply_replacements("app/src/main/java/com/srvr/mobile/VirtuMicPanel.java", [
     ('"（已同步推入虚拟麦）"', '" (يوصل للمايك الحين)"'),
     ('"无法打开 Shizuku 下载页"', '"ما قدرنا نفتح صفحة Shizuku"'),
     ('"系统找不到 Shizuku 启动入口"', '"تطبيق Shizuku مو موجود"'),
+    ('"申请 Shizuku 授权"', '"عطِ Shizuku صلاحية"'),
     ('"无法开始播放测试音。"', '"ما اشتغلت تجربة الصوت."'),
     ('"Shizuku 权限状态"', '"حالة Shizuku"'),
+    ('"刷新权限状态"', '"حدّث الحالة"'),
     ('"常驻 + 混入真麦"', '"تتكلم + ساوند بورد"'),
     ('"正在连接 Shizuku…"', '"جاري الاتصال بـ Shizuku…"'),
     ('"虚拟麦克风尚未启动"', '"المايك طافي"'),
@@ -391,6 +469,7 @@ apply_replacements("app/src/main/java/com/srvr/mobile/VirtuMicPanel.java", [
     ('"内置麦克风"', '"مايك الجوال"'),
     ('"发送测试音"', '"جرّب الصوت"'),
     ('"停止测试音"', '"وقّف التجربة"'),
+    ('"测试说明"', '"كيف تجرّب"'),
     ('"系统版本"', '"إصدار أندرويد"'),
     ('"安装状态"', '"التثبيت"'),
     ('"服务状态"', '"الحالة"'),
@@ -406,11 +485,18 @@ apply_replacements("app/src/main/java/com/srvr/mobile/VirtuMicPanel.java", [
     ('"未运行"', '"طافي"'),
     ('"已授权"', '"مُصرح"'),
     ('"未授权"', '"بدون صلاحية"'),
+    ('"返回"', '"رجوع"'),
     ('"取消"', '"إلغاء"'),
-])
+    ('"，"', '"، "'),
+    ('"、"', '"، "'),
+    ('"（"', '" ("'),
+    ('"）"', '")"'),
+]
+apply_replacements("app/src/main/java/com/srvr/mobile/VirtuMicPanel.java", vmic_pairs)
+apply_replacements("app/src/main/java/com/srvr/mobile/VirtuMicActivity.java", vmic_pairs)
 
 # ==========================================================
-# 3. PATCH SettingsPanel.java, SettingsActivity.java, SoundSettingsPanel.java
+# 5. SettingsPanel.java, SettingsActivity.java, SoundSettingsPanel.java
 # ==========================================================
 apply_replacements("app/src/main/java/com/srvr/mobile/SettingsPanel.java", [
     ('"固定触发热区"', '"أزرار الشاشة الثابتة"'),
@@ -477,12 +563,12 @@ apply_replacements("app/src/main/java/com/srvr/mobile/SoundSettingsPanel.java", 
     ('"内再次播放算连续播放"', '"يُحسب تكرار خلال"'),
     ('"修改音量，当前 "', '"غيّر الصوت (الحالي "'),
     ('"随机范围（± 半音）"', '"نطاق عشوائي (± نصف نغمة)"'),
-    ('"每次变化（半音）"', '"قدار التغيير"'),
+    ('"每次变化（半音）"', '"مقدار التغيير"'),
     ('"固定变调（半音）"', '"حدة ثابتة"'),
     ('"每次速度变化百分比"', '"نسبة تغيّر السرعة"'),
     ('"音效音量，百分比"', '"صوت المقطع %"'),
-    ('"连续播放时升调"', '"يرفع الصوت مع التكرار"'),
-    ('"连续播放时降调"', '"ينزّل الصوت مع التكرار"'),
+    ('"连续播放时升调"', '"يرفع النغمة مع التكرار"'),
+    ('"连续播放时降调"', '"ينزّل النغمة مع التكرار"'),
     ('"连续播放时变快"', '"يسرّع مع التكرار"'),
     ('"连续播放时变慢"', '"يبطّئ مع التكرار"'),
     ('"请输入 0–"', '"اكتب رقم بين 0 و "'),
@@ -518,8 +604,16 @@ apply_replacements("app/src/main/java/com/srvr/mobile/SoundSettingsPanel.java", 
 ])
 
 # ==========================================================
-# 4. PATCH SoundSetActivity.java (Playlist screen)
+# 6. SoundSet.java, SoundSetActivity.java, SoundLibrary.java, SoundImport.java
 # ==========================================================
+apply_replacements("app/src/main/java/com/srvr/mobile/SoundSet.java", [
+    ('"一次随机不重复播放一条"', '"يشغّل واحد عشوائي بدون تكرار"'),
+    ('"一次播放全部"', '"يشغّل الكل مرة وحدة"'),
+    ('"一次播放一条"', '"يشغّل صوت واحد"'),
+    ('"顺序播放"', '"بالترتيب"'),
+    ('"随机播放"', '"عشوائي"'),
+])
+
 apply_replacements("app/src/main/java/com/srvr/mobile/SoundSetActivity.java", [
     ('"这会清除该播放集的轮盘绑定。音效文件仍在音效库。"', '"بنشيل القائمة من العجلة بس. الأصوات نفسها تبقى بالمكتبة."'),
     ('"导入音频或从音效库添加"', '"أضف صوت أو اختر من المكتبة"'),
@@ -572,8 +666,31 @@ apply_replacements("app/src/main/java/com/srvr/mobile/SoundSetActivity.java", [
     ('"取消"', '"إلغاء"'),
 ])
 
+# IMPORTANT: Never touch bundled .wav/.mp3 filenames in SoundLibrary.java lines 51-52!
+apply_replacements("app/src/main/java/com/srvr/mobile/SoundLibrary.java", [
+    ('"内置音效"', '"الأصوات الأصلية"'),
+    ('"已导入音效"', '"الأصوات المضافة"'),
+    ('"播放集 "', '"قائمة "'),
+    ('"内部存储/"', '"ذاكرة الجوال/"'),
+    ('"导入音效"', '"صوت مضاف"'),
+    ('"内圈 "', '"الحلقة الداخلية "'),
+    ('"中圈 "', '"الحلقة الوسطى "'),
+    ('"音频"', '"صوت"'),
+    ('"第"', '"مجموعة "'),
+    ('"组"', '""'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/SoundImport.java", [
+    ('"此设备没有可用的文件选择器"', '"ما فيه مدير ملفات على جوالك"'),
+    ('"正在导入音频…"', '"نضيف الأصوات…"'),
+    ('" 个文件读取失败"', '" ملف ما قدرنا نقراه"'),
+    ('"已导入 "', '"أضفنا "'),
+    ('" 个音效"', '" صوت"'),
+    ('"，"', '"، "'),
+])
+
 # ==========================================================
-# 5. PATCH AboutActivity.java (Storage settings inside About)
+# 7. AboutActivity.java, SoundDocumentsProvider.java, Ui.java, WheelView.java
 # ==========================================================
 apply_replacements("app/src/main/java/com/srvr/mobile/AboutActivity.java", [
     ('"未找到可用的文件管理器，已复制真实路径"', '"ما لقينا مدير ملفات، نسخنا المسار لك"'),
@@ -603,8 +720,70 @@ apply_replacements("app/src/main/java/com/srvr/mobile/AboutActivity.java", [
     ('"返回"', '"رجوع"'),
 ])
 
+apply_replacements("app/src/main/java/com/srvr/mobile/SoundDocumentsProvider.java", [
+    ('" · 已导入 "', '" · مضاف "'),
+    ('"SR 音效轮盘"', '"fawaz soundboreds"'),
+    ('"已导入音效"', '"الأصوات المضافة"'),
+    ('"内置音效"', '"الأصوات الأصلية"'),
+    ('"内置 "', '"أصلي "'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/Ui.java", [
+    ('" 秒"', '" ثانية"'),
+    ('"，"', '"، "'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/WheelView.java", [
+    ('"取消当前播放"', '"وقّف الصوت الحالي"'),
+    ('"，停止播放"', '"، وقّف الصوت"'),
+    ('"上一组"', '"اللي قبل"'),
+    ('"下一组"', '"اللي بعد"'),
+    ('"空槽位"', '"فاضية"'),
+    ('"取消"', '"إلغاء"'),
+    ('"当前"', '"الحالي"'),
+    ('"播放"', '"شغّل"'),
+    ('"第"', '""'),
+    ('"组"', '""'),
+    ('"，"', '"، "'),
+])
+
 # ==========================================================
-# 6. PATCH VirtualMicForegroundService.java (Notifications)
+# 8. FloatingPositionEditor.java, FloatingSettings.java, OverlayService.java
+# ==========================================================
+apply_replacements("app/src/main/java/com/srvr/mobile/FloatingPositionEditor.java", [
+    ('"拖动悬浮按钮，再确认当前位置。"', '"اسحب الزر للمكان اللي تبيه وبعدها احفظ."'),
+    ('"调整悬浮窗位置"', '"حرّك مكان الزر"'),
+    ('"拖动悬浮按钮"', '"اسحب الزر"'),
+    ('"保存位置"', '"احفظ المكان"'),
+    ('"取消"', '"إلغاء"'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/FloatingSettings.java", [
+    ('"，长按打开轮盘"', '"، اضغط مطول لفتح العجلة"'),
+    ('"重播上次音效"', '"عيد آخر صوت"'),
+    ('"长按打开轮盘"', '"اضغط مطول لفتح العجلة"'),
+    ('"打开轮盘"', '"افتح العجلة"'),
+    ('"无操作"', '"ولا شي"'),
+    ('"点按"', '"اضغط"'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/OverlayService.java", [
+    ('"系统无法显示悬浮窗，请检查悬浮窗权限"', '"النظام ما سمح بالزر العائم، شيك على الصلاحية"'),
+    ('"还没有播放记录，可长按打开轮盘"', '"ما شغلت شي بعد، اضغط مطول لفتح العجلة"'),
+    ('"空槽位，可在应用内分配音效"', '"خانة فاضية، حط فيها صوت من التطبيق"'),
+    ('"可用空间不足，无法打开悬浮轮盘"', '"المساحة ما تكفي تفتح العجلة هنا"'),
+    ('"SR 音效轮盘悬浮窗已开启"', '"fawaz soundboreds — الزر العائم شغّال"'),
+    ('"SR 音效轮盘悬浮按钮"', '"زر fawaz soundboreds العائم"'),
+    ('"SR 调整悬浮窗位置"', '"حرّك مكان الزر"'),
+    ('"无法打开位置调整界面"', '"ما فتحت شاشة تحريك الزر"'),
+    ('"音效轮盘悬浮窗"', '"الزر العائم"'),
+    ('"无法打开悬浮轮盘"', '"ما فتحت العجلة"'),
+    ('"SR 音效轮盘"', '"fawaz soundboreds"'),
+    ('"关闭悬浮窗"', '"قفل الزر العائم"'),
+])
+
+# ==========================================================
+# 9. Notifications & Live Virtual Mic / Shizuku Status Strings
 # ==========================================================
 apply_replacements("app/src/main/java/com/srvr/mobile/VirtualMicForegroundService.java", [
     ('"点击轮盘或悬浮球播放音效将实时送入虚拟麦克风"', '"اضغط أي صوت ويوصل للمايك مباشرة"'),
@@ -614,12 +793,309 @@ apply_replacements("app/src/main/java/com/srvr/mobile/VirtualMicForegroundServic
     ('"关闭虚拟麦"', '"طفّ المايك"'),
 ])
 
-# ==========================================================
-# 7. PATCH VirtualMicController.java (Live status text)
-# ==========================================================
 apply_replacements("app/src/main/java/com/srvr/mobile/VirtualMicController.java", [
+    ('"连接 Shizuku 虚拟麦子服务超时（8 秒未收到响应），请按顺序排查：\\n"', '"طوّل الاتصال بـ Shizuku (أكثر من 8 ثواني). جرّب تشيك على:\\n"'),
+    ('"：该版本在部分 Android 15/16 机型存在 UserService 绑定卡死 Bug。请先彻底卸载 Shizuku 13.6，改装 13.5.4 后重新激活并授权。\\n"', '" فيه مشكلة مع بعض جوالات أندرويد 15/16. جرّب تمسح Shizuku 13.6 وتنزل 13.5.4.\\n"'),
+    ('"1. 检查 Shizuku 版本：若使用 13.6.x 出现卡死，请卸载后改装稳定的 13.5.4 并重新激活。\\n"', '"1. شيك إصدار Shizuku (إذا 13.6 يعلق، جرّب 13.5.4).\\n"'),
+    ('"2. 厂商开发者权限：OPPO/一加/真我(ColorOS) 需开启「禁止权限监控」（若中文下被隐藏，可临时切英文在开发者选项开启 Disable system optimization 后切回中文）；小米/红米需开启「USB 调试（安全设置）」。\\n"', '"2. تأكد من خيارات المطور إذا جوالك شاومي أو أوبو.\\n"'),
+    ('"3. 后台与空间限制：将 Shizuku 与本软件均设为「电池无限制」并允许后台运行/自启动；切勿安装在应用分身/双开空间。\\n"', '"3. خلّ Shizuku والتطبيق بدون تقييد بطارية.\\n"'),
+    ('"4. 重启服务：打开 Shizuku 点停止后再重新启动无线调试服务，然后返回重试。"', '"4. أعد تشغيل Shizuku وارجع جرّب."'),
+    ('"连接 Shizuku 执行关闭超时（8 秒未响应）。请点上方「打开 Shizuku」手动停止服务，并在系统开发者选项关闭无线调试。"', '"طوّل الإيقاف. افتح Shizuku وطفّه بنفسك واقفل التصحيح اللاسلكي."'),
+    ('"Shizuku 虚拟麦克风建议在 Android 10+（推荐 Android 13+）运行"', '"المايك الوهمي يحتاج أندرويد 10 وفوق (يفضّل 13+)"'),
+    ('"当前未获 Shizuku 授权，请点「打开 Shizuku」手动停止"', '"ما في صلاحية Shizuku، افتحه وطفّه بنفسك"'),
+    ('"正在通过 Shizuku 直连通道启动虚拟麦…"', '"جاري تشغيل المايك بـ Shizuku…"'),
+    ('"Shizuku 虚拟麦服务未返回有效 Binder"', '"Shizuku ما رد على الاتصال"'),
+    ('"Shizuku 未运行，请先打开 Shizuku 并激活服务"', '"Shizuku طافي — افتحه وشغّله أول"'),
+    ('"请先安装并启动 Shizuku（v11 及以上）"', '"حمّل وشغّل Shizuku (v11 أو أعلى)"'),
+    ('"正在关闭无线调试与 Shizuku 后台…"', '"جاري إيقاف Shizuku والتصحيح…"'),
+    ('"直连失败，正在回退 Shizuku 服务绑定…"', '"الاتصال المباشر ما ضبط، نجرب الطريقة الثانية…"'),
+    ('"Shizuku 虚拟麦服务连接已断开"', '"فصل اتصال خدمة المايك"'),
+    ('"1.【最可能原因】检测到 Shizuku 为 "', '"1. إصدار Shizuku عندك "'),
+    ('"Shizuku 版本过低，请升级到最新版本"', '"إصدار Shizuku قديم، حدّثه"'),
+    ('"连接超时（点击按钮可重试）"', '"انتهى الوقت (اضغط للتجربة ثاني)"'),
+    ('"正在初始化虚拟麦克风通道…"', '"نجهز المايك الوهمي…"'),
+    ('"\\n--- 本地推流 ---\\n"', '"\\n--- البث المحلي ---\\n"'),
+    ('"\\n[直连通道诊断] "', '"\\n[تشخيص الاتصال] "'),
+    ('"无法连接 Shizuku 执行关闭："', '"ما قدرنا نقفل Shizuku: "'),
+    ('"未获得 Shizuku 授权"', '"بدون صلاحية Shizuku"'),
+    ('"虚拟麦克风服务返回异常："', '"خدمة المايك طلعت خطأ: "'),
+    ('"Shizuku 服务已断开"', '"Shizuku فصل"'),
+    ('"请求 Shizuku 授权失败："', '"ما طلبت صلاحية Shizuku: "'),
+    ('"绑定 Shizuku 服务失败："', '"ما اتصلت بخدمة Shizuku: "'),
+    ('"启动虚拟麦克风失败："', '"ما اشتغل المايك: "'),
+    ('"等待 Shizuku 授权…"', '"ننتظر صلاحية Shizuku…"'),
+    ('"读取远端状态失败："', '"ما قرينا الحالة: "'),
     ('"运行中（直连）· "', '"شغّال (مباشر) · "'),
+    ('"\\n直连诊断："', '"\\nتشخيص: "'),
+    ('"音频管道已断开"', '"انقطع مسار الصوت"'),
     ('"运行中 · "', '"شغّال · "'),
-    ('已注册', 'شغّال'),
-    ('已排除自环', 'بدون صدى'),
+    ('"本地推流："', '"البث: "'),
+    ('"连接超时"', '"انتهى الوقت"'),
+    ('"启动失败"', '"ما اشتغل"'),
+    ('"未开启"', '"طافي"'),
 ])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/ShizukuVirtualMicService.java", [
+    ('"系统拒绝注册虚拟麦（registerAudioPolicy=-1）：当前 Shizuku 未具备 MODIFY_AUDIO_ROUTING 权限 · "',
+     '"النظام رفض المايك الوهمي: Shizuku ما عنده صلاحية MODIFY_AUDIO_ROUTING · "'),
+    ('"。\\n常见于 Android 11 及以下或部分定制系统（如鸿蒙/旧版系统）；需 Android 12+ 且系统开放该权限，或使用 Root 模式启动 Shizuku。"',
+     '".\\nيحتاج أندرويد 12 وفوق مع صلاحية Shizuku."'),
+    ('"系统拒绝注册虚拟麦（registerAudioPolicy=-1，路由权限已具备）· "',
+     '"النظام رفض المايك الوهمي مع أن الصلاحية موجودة · "'),
+    ('"。\\n请先关闭系统录屏、投屏、游戏变声器、AI 字幕或其他虚拟麦软件，再重启一次 Shizuku 服务后重试；若仍失败，说明当前系统 ROM 限制或裁剪了 REMOTE_SUBMIX 音频策略。"',
+     '".\\nطفّ تسجيل الشاشة أو برامج تغيير الصوت وأعد تشغيل Shizuku وجرّب ثاني."'),
+    ('"后台真麦被系统静音（前台录音并发限制），建议用「常驻纯音效」或「仅放音效时接管」"',
+     '"النظام كتم مايكك بالخلفية، جرّب وضع (أصوات بس) أو (تلقائي عند التشغيل)"'),
+    ('"待命中（平时使用原机真麦，放音效时自动接管）"', '"جاهز (يتكلم بمايكك ويحوّل للساوند بورد عند التشغيل)"'),
+    ('"按需模式（不放音效时用手机原麦）"', '"وضع تلقائي (مايكك العادي لين تشغل صوت)"'),
+    ('"AudioPolicy 已注册 · 48kHz/"', '"AudioPolicy شغّال · 48kHz/"'),
+    ('"未启用（保留原麦通道）"', '"طافي (مايكك العادي شغّال)"'),
+    ('"无法排除自环，已禁用真麦"', '"ما قدرنا نمنع الصدى، طفّينا مايكك"'),
+    ('"已关闭（纯音效模式）"', '"طافي (أصوات بس)"'),
+    ('"真麦混音正常（有信号）"', '"الدمج شغّال (فيه صوت)"'),
+    ('"真麦混音运行中（音源 "', '"الدمج شغّال (المصدر "'),
+    ('"无法获取系统 Context（UID="', '"ما لقينا سياق النظام (UID="'),
+    ('"无法获取 AudioManager"', '"ما لقينا AudioManager"'),
+    ('"AudioPolicy 注册失败"', '"فشل تسجيل AudioPolicy"'),
+    ('"AudioTrack.write 失败 ("', '"خطأ في AudioTrack ("'),
+    ('"真麦读取中断（错误 "', '"انقطع مايكك (خطأ "'),
+    ('"仅放音效时接管"', '"تلقائي عند التشغيل"'),
+    ('"常驻+混入真麦"', '"تتكلم + ساوند بورد"'),
+    ('" · 已排除自环"', '" · بدون صدى"'),
+    ('" · 兼容模式"', '" · وضع التوافق"'),
+    ('"动态接管失败："', '"ما ضبط التحويل: "'),
+    ('"真麦采集不可用："', '"مايكك غير متاح: "'),
+    ('"准备采集真麦"', '"نجهز مايكك"'),
+    ('"常驻纯音效"', '"أصوات بس"'),
+    ('"无法初始化"', '"ما تهيّأ"'),
+    ('"启动失败"', '"ما اشتغل"'),
+    ('"已停止"', '"واقف"'),
+    ('"未启用"', '"طافي"'),
+    ('"未启动"', '"طافي"'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/DirectProcessMicClient.java", [
+    ('"Shizuku 直连虚拟麦进程已退出"', '"عملية المايك في Shizuku وقفت"'),
+    ('"ERR:直连进程未返回结果"', '"ERR:ما وصل رد من Shizuku"'),
+    ('"Shizuku.newProcess 返回空进程"', '"Shizuku ما فتح العملية"'),
+    ('"Shizuku.newProcess 调用失败："', '"فشل تشغيل Shizuku: "'),
+    ('"ERR:初始化虚拟麦超时"', '"ERR:انتهى وقت تجهيز المايك"'),
+    ('"无法获取 IShizukuService"', '"ما لقينا خدمة Shizuku"'),
+    ('"Shizuku Binder 不可用"', '"اتصال Shizuku غير متاح"'),
+    ('"无法获取远端进程管道："', '"ما فتح مسار الاتصال: "'),
+    ('"直连虚拟麦进程退出："', '"وقفت عملية المايك: "'),
+    ('"直连子进程启动超时"', '"انتهى وقت تشغيل Shizuku"'),
+    ('"远端进程管道为空"', '"مسار الاتصال فاضي"'),
+    ('"直连启动失败："', '"فشل التشغيل المباشر: "'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/DirectProcessTouchClient.java", [
+    ('"Shizuku 直连触控监听进程已退出"', '"مراقبة اللمس وقفت"'),
+    ('"Shizuku.newProcess 返回空进程"', '"Shizuku ما فتح العملية"'),
+    ('"Shizuku.newProcess 调用失败："', '"فشل تشغيل Shizuku: "'),
+    ('"直连触控监听进程异常退出"', '"مراقبة اللمس وقفت فجأة"'),
+    ('"无法获取 IShizukuService"', '"ما لقينا خدمة Shizuku"'),
+    ('"Shizuku Binder 不可用"', '"اتصال Shizuku غير متاح"'),
+    ('"直连触控监听启动被中断"', '"انقطع تشغيل مراقبة اللمس"'),
+    ('"直连触控监听启动超时"', '"انتهى وقت تشغيل مراقبة اللمس"'),
+    ('"无法获取远端进程管道："', '"ما فتح مسار الاتصال: "'),
+    ('"远端进程输出管道为空"', '"مسار الاتصال فاضي"'),
+    ('"直连触控监听退出："', '"وقفت مراقبة اللمس: "'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/ShizukuTouchMonitorService.java", [
+    ('"未找到触摸屏输入设备（getevent -p 无有效坐标轴）"', '"ما لقينا شاشة اللمس في النظام"'),
+    ('"无法打开触摸设备 "', '"ما انفتح جهاز اللمس "'),
+    ('"未启动"', '"طافي"'),
+    ('"已停止"', '"واقف"'),
+])
+
+# ==========================================================
+# 10. Trigger Screens
+# ==========================================================
+apply_replacements("app/src/main/java/com/srvr/mobile/TriggerPointView.java", [
+    ('"触发热区 "', '"زر "'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/TriggerOverlayService.java", [
+    ('"Shizuku 穿透监听连接超时，已回退普通模式（建议检查 Shizuku 服务状态）"', '"Shizuku تأخر، حولنا للوضع العادي"'),
+    ('"Shizuku 直连零拦截穿透运行中（不阻挡游戏触摸）"', '"اختراق Shizuku شغّال بدون ما يعطل لمسك"'),
+    ('"Shizuku 零拦截穿透运行中（不阻挡游戏触摸）"', '"اختراق Shizuku شغّال بدون ما يعطل لمسك"'),
+    ('"Shizuku 穿透监听启动失败，已回退普通模式："', '"ما ضبط اختراق Shizuku، حولنا للوضع العادي: "'),
+    ('"无法显示触发热区，请检查悬浮窗或 Shizuku 权限"', '"ما طلعت الأزرار، شيك الصلاحيات"'),
+    ('"连接 Shizuku 触控监听服务超时（"', '"تأخر اتصال مراقبة اللمس ("'),
+    ('"ERR:无法写入Shizuku触控管道"', '"ERR:ما قدرنا نرسل اللمسة"'),
+    ('"OK:Shizuku直连通道注入点击("', '"OK:تمت الضغطة عبر Shizuku ("'),
+    ('"OK:Shizuku兼容通道注入点击("', '"OK:تمت الضغطة عبر وضع التوافق ("'),
+    ('"OK:普通悬浮窗模拟点击("', '"OK:تمت الضغطة بالوضع العادي ("'),
+    ('"请在触发热区设置中选择音效"', '"اختر صوت للزر أول"'),
+    ('"ERR:未找到测试热区坐标"', '"ERR:ما لقينا مكان الزر"'),
+    ('"ERR:屏幕尺寸尚未就绪"', '"ERR:مقاس الشاشة مو جاهز"'),
+    ('"ERR:热区服务未运行"', '"ERR:خدمة الأزرار طافية"'),
+    ('"Shizuku 直连触控监听断开"', '"انقطع اختراق اللمس"'),
+    ('"SR 音效触发热区 "', '"زر fawaz soundboreds "'),
+    ('"远端触控服务调用异常："', '"خطأ بخدمة اللمس: "'),
+    ('"普通悬浮触发区运行中"', '"الأزرار العادية شغّالة"'),
+    ('"SR 音效触发热区"', '"أزرار fawaz soundboreds"'),
+    ('"触控服务返回空结果"', '"خدمة اللمس ما ردت"'),
+    ('"音效固定触发热区"', '"أزرار الشاشة الثابتة"'),
+    ('"触控设备拒绝打开"', '"النظام رفض فتح جهاز اللمس"'),
+    ('"直连通道失败"', '"فشل الاتصال المباشر"'),
+    ('"关闭触发热区"', '"قفل الأزرار"'),
+    ('"s）"', '" ث)"'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/TriggerPointActivity.java", [
+    ('"Shizuku 运行中但未授权，请先授权（或去麦克风页授权）。"', '"Shizuku شغّال بس بدون صلاحية، عطِه صلاحية من صفحة المايك."'),
+    ('"授予悬浮窗权限后，热区边框才能显示在其他应用上方"', '"لازم صلاحية الظهور فوق التطبيقات عشان تبان الأزرار"'),
+    ('"未检测到 Shizuku，退出后将自动回退为普通悬浮窗。"', '"Shizuku مو شغّال، بنستخدم الوضع العادي."'),
+    ('"当前为普通实体悬浮窗模式（框内触摸由本应用拦截）。"', '"الوضع العادي (ممكن يمنع اللمس مكان الزر)."'),
+    ('"Shizuku 已就绪：退出后热区不阻挡任何游戏操作。"', '"Shizuku جاهز: الأزرار ما تعطل لعبك."'),
+    ('"在系统设置中为「SR 音效轮盘」开启悬浮窗权限。"', '"فعّل الظهور فوق التطبيقات لـ fawaz soundboreds"'),
+    ('"Shizuku 零拦截穿透（不挡游戏触摸）"', '"اختراق Shizuku (ما يعطل لمسك)"'),
+    ('"游戏中显示热区边框（取消则隐形）"', '"بيّن حدود الزر باللعبة"'),
+    ('"辅助拖动球（选中热区时出现）"', '"كرة مساعدة لسحب الزر"'),
+    ('"固定触发热区：已开启（点此关闭）"', '"الأزرار: شغّالة (اضغط لإقفالها)"'),
+    ('"固定触发热区：已关闭（点此开启）"', '"الأزرار: طافية (اضغط لتشغيلها)"'),
+    ('"已开启，请先框选热区并绑定音效"', '"شغّلناه — الحين ارسم زر واربطه بصوت"'),
+    ('"允许触发热区显示在其他应用上方"', '"اسمح للأزرار تطلع فوق الألعاب"'),
+    ('"此设备没有提供悬浮窗权限页面"', '"جوالك ما فيه صفحة لهذه الصلاحية"'),
+    ('"无法打开系统相册/文件选择器"', '"ما انفتح الاستوديو أو الملفات"'),
+    ('"框选一个新的触发热区"', '"ارسم زر جديد"'),
+    ('"无法启动音效触发热区"', '"ما اشتغلت الأزرار"'),
+    ('"允许跨应用显示边框"', '"تطلع الحدود فوق الألعاب"'),
+    ('"  按住左右拖动面板  "', '"  اسحب اللوحة يمين ويسار  "'),
+    ('"已开启固定触发热区"', '"شغّلنا الأزرار"'),
+    ('"已关闭固定触发热区"', '"طفّينا الأزرار"'),
+    ('"展开热区设置面板"', '"افتح إعدادات الأزرار"'),
+    ('"收起热区设置面板"', '"قفل إعدادات الأزرار"'),
+    ('"已清除对齐背景图"', '"شِلنا صورة الخلفية"'),
+    ('"无法读取所选图片"', '"ما قدرنا نقرا الصورة"'),
+    ('"导入背景图失败："', '"ما ضبطت الصورة: "'),
+    ('"无法解析该图片格式"', '"صيغة الصورة ما تنقرأ"'),
+    ('"已设置对齐背景图"', '"حطينا صورة الخلفية"'),
+    ('"切换音效，当前 "', '"غيّر الصوت، الحالي "'),
+    ('"保存背景图失败"', '"ما انحفظت الصورة"'),
+    ('"更换对齐截图"', '"غيّر صورة الخلفية"'),
+    ('"放置对齐截图"', '"حط صورة للمقاس"'),
+    ('"解锁热区位置"', '"فك تثبيت الزر"'),
+    ('"固定热区位置"', '"ثبّت مكان الزر"'),
+    ('"选择音效 ▾"', '"اختر صوت ▾"'),
+    ('"调整音效参数"', '"تعديل الصوت"'),
+    ('"清除音效绑定"', '"فضّ الزر"'),
+    ('"选择热区音效"', '"اختر صوت للزر"'),
+    ('" · 播放集"', '" · قائمة"'),
+    ('"链路测试"', '"فحص الاتصال"'),
+    ('"热区宽度"', '"عرض الزر"'),
+    ('"热区高度"', '"طول الزر"'),
+    ('"删除热区"', '"احذف الزر"'),
+    ('"删除热区 "', '"تحذف زر "'),
+    ('"选择音效"', '"اختر صوت"'),
+    ('" · 参数"', '" · تعديل"'),
+    ('"热区 "', '"زر "'),
+    ('"去设置"', '"للإعدادات"'),
+    ('"清除"', '"امسح"'),
+    ('"返回"', '"رجوع"'),
+    ('"完成"', '"تم"'),
+    ('"删除"', '"احذف"'),
+    ('"取消"', '"إلغاء"'),
+    ('"稍后"', '"بعدين"'),
+    ('"？"', '"؟"'),
+])
+
+apply_replacements("app/src/main/java/com/srvr/mobile/TriggerPipelineTester.java", [
+    ('"请先打开 Shizuku 并通过无线调试或 Root 启动服务；若不想用 Shizuku，可关闭「Shizuku 零拦截穿透」改用普通悬浮窗模式。"',
+     '"افتح Shizuku وشغّله أول، أو طفّ وضع الاختراق وجرّب الوضع العادي."'),
+    ('"该安卓 14/厂商系统的 SELinux 限制了无线调试 Shizuku (UID 2000) 直接读取 /dev/input 触摸设备。"',
+     '"النظام يمنع Shizuku يقرا شاشة اللمس مباشرة."'),
+    ('"建议关闭「Shizuku 零拦截穿透」，使用普通悬浮窗模式（或在 Root 模式下启动 Shizuku）。"',
+     '"طفّ وضع الاختراق وجرّب الوضع العادي."'),
+    ('"未在 getevent -p 中识别到触摸屏节点，请点击「复制报告」并反馈机型信息以便适配。"',
+     '"ما لقينا شاشة اللمس على جهازك."'),
+    ('"Shizuku 响应超时，请打开 Shizuku 确认服务正常并重新启动 Shizuku 后再试。"',
+     '"Shizuku تأخر، أعد تشغيله وجرّب ثاني."'),
+    ('"请检查 Shizuku 是否正常运行并已授权，或暂时关闭「Shizuku 零拦截穿透」切换为普通悬浮窗模式。"',
+     '"تأكد إن Shizuku شغّال ومصرح، أو جرّب الوضع العادي."'),
+    ('"可能是屏幕旋转坐标映射偏差或悬浮窗被系统拦截，请复制报告反馈给开发者。"',
+     '"يمكن مكان الزر تغيّر مع دوران الشاشة."'),
+    ('"普通悬浮窗模式必须开启悬浮窗权限；请先授予悬浮窗权限，或开启「Shizuku 零拦截穿透」。"',
+     '"الوضع العادي يحتاج صلاحية الظهور فوق التطبيقات."'),
+    ('"请前往底部「虚拟麦克风」页点击「申请授权」并允许，然后重新运行链路测试。"',
+     '"روح لصفحة المايك واضغط عطِه صلاحية."'),
+    ('"请检查虚拟麦克风音频通道状态或媒体播放器是否被其他应用占用。"',
+     '"شيك على المايك أو يمكن تطبيق ثاني ماسك الصوت."'),
+    ('"请检查系统是否限制了本应用的后台/前台服务或通知权限。"',
+     '"شيك على صلاحية الإشعارات والعمل بالخلفية."'),
+    ('"请确认已授予通知/悬浮窗权限，或重启应用后重试。"',
+     '"تأكد من الصلاحيات وأعد تشغيل التطبيق."'),
+    ('"未找到可用的测试音效（请确保音效库不为空）"', '"ما لقينا صوت للتجربة"'),
+    ('"请先导入任意音效或在关于设置中检查内置音效。"', '"أضف أي صوت أول."'),
+    ('"临时测试热区已自动移除，原有热区配置未受影响"', '"شلنا زر التجربة المؤقت"'),
+    ('"正在自动执行全链路测试，请稍候…"', '"قاعد يفحص الاتصال، اصبر شوي…"'),
+    ('"Shizuku 穿透监听连接超时"', '"Shizuku تأخر"'),
+    ('"未授予「在其他应用上层显示」悬浮窗权限"', '"ناقص صلاحية الظهور فوق التطبيقات"'),
+    ('"Shizuku 已运行但尚未授权给本软件"', '"Shizuku شغّال بس ما عطيته صلاحية"'),
+    ('" · 无悬浮窗权限（纯隐形穿透）"', '" · بدون حدود (مخفي)"'),
+    ('"3. 连接 Shizuku 底层触控监听（/dev/input）"', '"3. نتصل بمراقبة اللمس في Shizuku"'),
+    ('"✅ 全链路测试通过！已自动创建热区、模拟点击并播放「"', '"✅ الفحص نجح! اشتغل الصوت «"'),
+    ('"⚠ 链路全部打通（已触发「"', '"⚠ وصلت الضغطة («"'),
+    ('"」）"', '"»)"'),
+    ('"」），但当前音量为 0%"', '"»)، بس الصوت الحين 0%"'),
+    ('"热区服务启动超时或未生成测试热区坐标"', '"تأخرت خدمة الأزرار"'),
+    ('"请重试或重启 Shizuku 后再次测试。"', '"أعد تشغيل Shizuku وجرّب ثاني."'),
+    ('"普通实体悬浮窗已挂载，准备模拟点击"', '"الزر العادي جاهز للتجربة"'),
+    ('"1. 检查测试音效与权限环境"', '"1. نفحص الصوت والصلاحيات"'),
+    ('"2. 后台创建临时测试热区（「"', '"2. نسوي زر تجربة («"'),
+    ('"3. 检查普通实体悬浮窗窗口"', '"3. نفحص الزر العادي"'),
+    ('"4. 自动点击测试热区中心 ("', '"4. نجرب نضغط الزر ("'),
+    ('"固定触发热区 · 链路测试"', '"فحص اتصال الأزرار"'),
+    ('"SRVR 固定热区链路测试报告"', '"تقرير فحص fawaz soundboreds"'),
+    ('"」就绪 · 悬浮窗权限已授予"', '"» جاهز · الصلاحية موجودة"'),
+    ('"」未能在 2.5 秒内起播"', '"» ما اشتغل بسرعة"'),
+    ('"已成功触发并播放「"', '"اشتغل بنجاح «"'),
+    ('"」已成功触发播放，但当前"', '"» اشتغل، بس "'),
+    ('"Shizuku 零拦截穿透"', '"اختراق Shizuku"'),
+    ('"Shizuku 穿透模式"', '"وضع اختراق Shizuku"'),
+    ('"无法启动热区前台服务："', '"ما اشتغلت خدمة الأزرار: "'),
+    ('"触控监听连接超时或启动失败"', '"ما اتصلت مراقبة اللمس"'),
+    ('"Shizuku 触控监听未就绪："', '"مراقبة اللمس مو جاهزة: "'),
+    ('"6. 清理临时测试热区"', '"6. نشيل زر التجربة"'),
+    ('"Shizuku 服务未运行"', '"Shizuku طافي"'),
+    ('" · 悬浮窗已授权"', '" · الصلاحية موجودة"'),
+    ('"」就绪 · Shizuku 已授权"', '"» جاهز · Shizuku مصرح"'),
+    ('"5. 验证「"', '"5. نتأكد من تشغيل «"'),
+    ('"」音效触发播放"', '"»"'),
+    ('"已复制链路测试报告"', '"نسخنا التقرير"'),
+    ('"为 0%，请调大音量"', '" على 0%، ارفعه"'),
+    ('"普通悬浮窗模式"', '"الوضع العادي"'),
+    ('"测试过程发生异常："', '"صار خطأ بالفحص: "'),
+    ('"直连通道已就绪："', '"الاتصال المباشر جاهز: "'),
+    ('"兼容通道已就绪："', '"وضع التوافق جاهز: "'),
+    ('"模拟点击发送失败："', '"ما ضبطت الضغطة: "'),
+    ('"已创建临时热区 #"', '"سوينا زر تجربة #"'),
+    ('"热区成功命中（"', '"الزر لقط الضغطة ("'),
+    ('"），但热区未命中"', '")، بس ما لقطها الزر"'),
+    ('"点击已发送（"', '"أرسلنا الضغطة ("'),
+    ('"热区已命中，但「"', '"الزر لقط بس «"'),
+    ('" | 建议: "', '" | الحل: "'),
+    ('" | 模式: "', '" | الوضع: "'),
+    ('"普通悬浮窗"', '"الوضع العادي"'),
+    ('"手机媒体音量"', '"صوت الجوال"'),
+    ('"软件总音量"', '"الصوت العام"'),
+    ('"测试音效「"', '"صوت التجربة «"'),
+    ('"无法打开"', '"ما انفتح"'),
+    ('"未找到触摸屏"', '"ما لقينا شاشة اللمس"'),
+    ('"超时"', '"تأخر"'),
+    ('"重新测试"', '"أعد الفحص"'),
+    ('"复制报告"', '"انسخ التقرير"'),
+    ('"，坐标 ["', '"، المكان ["'),
+    ('"」）（总音量 "', '"» (الصوت "'),
+    ('"设备: "', '"الجهاز: "'),
+    ('"链路卡住："', '"وقف عند: "'),
+    ('"已连接"', '"متصل"'),
+    ('"关闭"', '"قفل"'),
+    ('"原因："', '"السبب: "'),
+    ('"建议："', '"الحل: "'),
+])
+
+print("=== ALL PATCHES APPLIED SUCCESSFULLY ===")
