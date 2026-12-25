@@ -32,6 +32,9 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      - name: Apply Arabic UI & One-Swipe Delete patch
+        run: python3 patches/arabic_patch.py
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon
 
@@ -49,4 +52,4 @@ jobs:
           gh release delete latest --yes || true
           gh release create latest "$APK" \
             --title "Latest Build (Debug)" \
-            --notes "Auto-built APK from commit ${{ github.sha }}."
+            --notes "Auto-built Arabic APK from commit ${{ github.sha }}."
